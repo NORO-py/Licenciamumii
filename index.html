@@ -1,0 +1,260 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visor de tarjetas</title>
+<style>
+  :root {
+    --bg: #fefefe;
+    --bar: #0a5cff;
+    --bar-text: #ffffff;
+    --arrow: #0a5cff;
+    --ease: cubic-bezier(.65,.05,.25,1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  #welcome {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    z-index: 10;
+  }
+
+  #welcome button {
+    background: transparent;
+    color: #0a5cff;
+    border: 1px solid #0a5cff;
+    padding: 14px 28px;
+    font-size: 1rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  #viewer {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+  }
+
+  #viewer.on { display: flex; }
+
+  #bar {
+    min-height: 52px;
+    flex: none;
+    width: 100%;
+    background: var(--bar);
+    color: var(--bar-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .85rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  #bar span { transition: opacity .25s; }
+
+  #stage {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    width: 200%;
+    transition: transform .6s var(--ease);
+  }
+
+  #viewer.back .track { transform: translateX(-50%); }
+
+  .slide {
+    width: 50%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .card {
+    width: 100%;
+    height: 100%;
+  }
+
+  .card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform: scale(1.12);
+  }
+
+  .arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 72px;
+    border: 0;
+    background: rgba(10,92,255,.1);
+    color: var(--arrow);
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .35s, background .2s;
+    z-index: 3;
+  }
+
+  .arrow svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  #next { right: 8px; opacity: 1; pointer-events: auto; }
+  #prev { left: 8px; }
+
+  #viewer.back #next { opacity: 0; pointer-events: none; }
+  #viewer.back #prev { opacity: 1; pointer-events: auto; }
+
+  @media (max-width: 600px) {
+    .arrow { width: 34px; height: 60px; }
+    #next { right: 3px; }
+    #prev { left: 3px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track, .arrow, #bar span { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="welcome">
+  <button id="enter" type="button">Entrar en pantalla completa</button>
+</div>
+
+<div id="viewer" aria-live="polite">
+  <div id="bar"><span id="title">FRENTE</span></div>
+
+  <div id="stage">
+    <div class="track">
+      <div class="slide">
+        <div class="card">
+          <img src="frente.png" alt="Frente de la tarjeta">
+        </div>
+      </div>
+      <div class="slide">
+        <div class="card">
+          <img src="dorso.png" alt="Dorso de la tarjeta">
+        </div>
+      </div>
+    </div>
+
+    <button id="prev" class="arrow" type="button" aria-label="Volver al frente">
+      <svg viewBox="0 0 24 24"><polyline points="15 5 8 12 15 19"/></svg>
+    </button>
+    <button id="next" class="arrow" type="button" aria-label="Ver el dorso">
+      <svg viewBox="0 0 24 24"><polyline points="9 5 16 12 9 19"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const viewer = document.getElementById('viewer');
+  const welcome = document.getElementById('welcome');
+  const title = document.getElementById('title');
+
+  function setSide(back) {
+    viewer.classList.toggle('back', back);
+    title.style.opacity = 0;
+
+    setTimeout(function () {
+      title.textContent = back ? 'DORSO' : 'FRENTE';
+      title.style.opacity = 1;
+    }, 250);
+  }
+
+  document.getElementById('enter').addEventListener('click', function () {
+    const el = document.documentElement;
+    const requestFullscreen =
+      el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+
+    try {
+      if (requestFullscreen) {
+        const result = requestFullscreen.call(el);
+        if (result && result.catch) result.catch(function () {});
+      }
+    } catch (e) {}
+
+    welcome.style.display = 'none';
+    viewer.classList.add('on');
+  });
+
+  document.getElementById('next').addEventListener('click', function () {
+    setSide(true);
+  });
+
+  document.getElementById('prev').addEventListener('click', function () {
+    setSide(false);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') setSide(true);
+    if (e.key === 'ArrowLeft') setSide(false);
+  });
+
+  let startX = null;
+
+  viewer.addEventListener('touchstart', function (e) {
+    startX = e.touches[0].clientX;
+  }, { passive: true });
+
+  viewer.addEventListener('touchend', function (e) {
+    if (startX === null) return;
+
+    const dx = e.changedTouches[0].clientX - startX;
+    if (dx < -50) setSide(true);
+    else if (dx > 50) setSide(false);
+
+    startX = null;
+  });
+})();
+</script>
+
+</body>
+</html>
